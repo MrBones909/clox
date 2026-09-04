@@ -601,6 +601,27 @@ static void number(bool canAssign) {
 	emitConstant(NUMBER_VAL(value));
 }
 
+// Parse or operator
+static void or_(bool canAssign) {
+	// Jump to pop instruction if falsey
+	int elseJump = emitJump(OP_JUMP_IF_FALSE);
+
+	// Jump to end
+	int endJump = emitJump(OP_JUMP);
+
+	// Patch elseJump to go right before pop instruction
+	patchJump(elseJump);
+
+	// Pop value from stack
+	emitByte(OP_POP);
+
+	// Parse or statement with precedence
+	parsePrecedence(PREC_OR);
+
+	// Patch endJump to jump to end
+	patchJump(endJump);
+}
+
 // Handle string token
 static void string(bool canAssign) {
 	emitConstant(OBJ_VAL(copyString(parser.previous.start + 1, parser.previous.length - 2)));
@@ -733,7 +754,7 @@ ParseRule rules[] = {
     [TOKEN_FUN]           = {NULL,	    NULL,	  PREC_NONE},
     [TOKEN_IF]            = {NULL,	    NULL,	  PREC_NONE},
     [TOKEN_NIL]           = {literal,  	NULL,	  PREC_NONE},
-    [TOKEN_OR]            = {NULL,	    NULL,	  PREC_NONE},
+    [TOKEN_OR]            = {NULL,	    or_,	  PREC_OR},
     [TOKEN_PRINT]         = {NULL,	    NULL,	  PREC_NONE},
     [TOKEN_RETURN]        = {NULL,	    NULL,	  PREC_NONE},
     [TOKEN_SUPER]         = {NULL,	    NULL,	  PREC_NONE},
