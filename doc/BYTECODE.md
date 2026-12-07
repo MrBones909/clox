@@ -30,7 +30,8 @@
 | [`OP_PRINT`](#OP_PRINT)    | 1      | 0b00010011   | 19      |
 | [`OP_JUMP`](#OP_JUMP)     | 3      | 0b00010100   | 20      |
 | [`OP_JUMP_IF_FALSE`](#OP_JUMP_IF_FALSE) | 3 | 0b00010101   | 21      |
-| [`OP_RETURN`](#OP_RETURN)   | 1      | 0b00010110   | 22      |
+| [`OP_LOOP`](#OP_LOOP)     | 3      | 0b00010110   | 22      |
+| [`OP_RETURN`](#OP_RETURN)   | 1      | 0b00010111   | 23      |
 
 ## `OP_CONSTANT`
 
@@ -353,6 +354,20 @@ TODO
 ```
 
 ## `OP_JUMP_IF_FALSE`
+
+**Purpose:** TODO
+
+**Inputs:** TODO
+
+**Outputs:** TODO
+
+```asm
+// Offset - Opcode - Index
+TODO
+// Stack: stackTop
+```
+
+## `OP_LOOP`
 
 **Purpose:** TODO
 

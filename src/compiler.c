@@ -167,6 +167,20 @@ static void emitBytes(uint8_t byte1, uint8_t byte2) {
 	emitByte(byte2);
 }
 
+// Append a loop instruction to a chunk
+static void emitLoop(size_t loopStart) {
+	// Emit loop code
+	emitByte(OP_LOOP);
+
+	// Calculate offset of loop start
+	size_t offset = currentChunk()->count - loopStart + 2;
+	if (offset > UINT16_MAX) error("Loop body too large.");
+
+	// Emit offsets for jump to beginning of loop
+	emitByte(((int)offset >> 8) & 0xff);
+	emitByte((int)offset & 0xff);
+}
+
 // Append a jump instruction to a chunk
 static int emitJump(uint8_t instruction) {
 	// Emit specified jump instruction
@@ -518,6 +532,35 @@ static void printStatement() {
 	emitByte(OP_PRINT);
 }
 
+// Handle while statement
+static void whileStatement() {
+	// Remember start point of loop
+	size_t loopStart = currentChunk()->count;
+
+	// Find left parenthesis
+	consume(TOKEN_LEFT_PAREN, "Expect '(' after 'while'.");
+
+	// Parse expression
+	expression();
+
+	// Find right parenthesis
+	consume(TOKEN_RIGHT_PAREN, "Expect ')' after condition.");
+
+	// Jump out of loop if condition false
+	int exitJump = emitJump(OP_JUMP_IF_FALSE);
+	emitByte(OP_POP);
+
+	// Parse statement
+	statement();
+
+	// Handle loop
+	emitLoop(loopStart);
+
+	// Patch jump with condition from statement
+	patchJump(exitJump);
+	emitByte(OP_POP);
+}
+
 // Handle error synchronization
 // Ignores tokens until a statement boundary is found
 static void synchronize() {
@@ -572,6 +615,9 @@ static void statement() {
 	// Handle if statement
 	} else if (match(TOKEN_IF)) {
 		ifStatement();
+	// Handle while statement
+	} else if (match(TOKEN_WHILE)) {
+		whileStatement();
 	// Handle block statement
 	} else if (match(TOKEN_LEFT_BRACE)) {
 		beginScope(); 	// {

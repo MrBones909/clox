@@ -325,6 +325,12 @@ InterpretResult run() {
 				if (isFalsey(peek(0))) vm.ip += offset;
 				break;
 			}
+			case OP_LOOP: {
+				// Get offset to loop back to
+				uint16_t offset = READ_SHORT();
+				vm.ip -= offset;
+				break;
+			}
 			case OP_RETURN:
 #ifdef DEBUG_TRACE_EXECUTION
 				// Print stack trace end
