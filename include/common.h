@@ -12,14 +12,6 @@
 #include <stdint.h>
 
 /**
- * Flags for activating debug logs
- */
-// Prints bytecode
-#define DEBUG_PRINT_CODE
-// Prints bytecode with stack
-#define DEBUG_TRACE_EXECUTION
-
-/**
  * Max unsigned 8 bit integer size for data structures
  */
 #define UINT8_COUNT (UINT8_MAX + 1)

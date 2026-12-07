@@ -1,6 +1,6 @@
 # Compiler and flags
 CC = gcc
-CFLAGS = -Iinclude -Wall -Wextra -std=c17 -g
+LOCAL_CFLAGS = -Iinclude -Wall -Wextra -std=c17 -g
 
 # Output directories
 BIN_DIR = bin
@@ -16,7 +16,7 @@ OBJ = $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/%.o,$(SRC))
 # Output binary
 BIN = $(BIN_DIR)/clox
 
-.PHONY: default all test clean bear
+.PHONY: default all test clean bear DEBUG_CODE DEBUG_STACK DEBUG
 
 # Default target
 default: bear
@@ -32,7 +32,7 @@ $(BIN): $(OBJ)
 # Compile each C file into an object file
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 	@mkdir -p $(OBJ_DIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(LOCAL_CFLAGS) $(CFLAGS) -c $< -o $@
 
 # Run test
 test: $(BIN)
@@ -58,3 +58,12 @@ bear:
 			  "GitHub: https://github.com/rizsotto/bear"; 		 	\
 	make all;														\
 	fi
+
+DEBUG_CODE:
+	@make CFLAGS=-DDEBUG_PRINT_CODE
+
+DEBUG_STACK:
+	@make CFLAGS=-DDEBUG_TRACE_EXECUTION
+
+DEBUG:
+	@make CFLAGS="-DDEBUG_PRINT_CODE -DDEBUG_TRACE_EXECUTION"
