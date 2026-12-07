@@ -488,6 +488,84 @@ static void expressionStatement() {
 	emitByte(OP_POP);
 }
 
+// Handle for loop
+static void forStatement() {
+	// Create for loop scope
+	beginScope();
+
+	// Find opening parenthesis
+	consume(TOKEN_LEFT_PAREN, "Expect '(' after 'for'.");
+
+	// Handle initializer clause
+	if (match(TOKEN_SEMICOLON)) {
+		// No initializer - pass
+	} else if (match(TOKEN_VAR)) {
+		// Handle variable declaration
+		varDeclaration();
+	} else {
+		// Handle expression
+		expressionStatement();
+	}
+
+	// Record loop start offset
+	size_t loopStart = currentChunk()->count;
+
+	// Initialize exitJump with empty signal
+	int exitJump = -1;
+
+	// Handle condition clause
+	if (!match(TOKEN_SEMICOLON)) {
+		// If there is a condition expression, parse it
+		expression();
+
+		// Find second semicolon
+		consume(TOKEN_SEMICOLON, "Expect ';' after loop condition.");
+
+		// Jump out of loop if condition is false
+		exitJump = emitJump(OP_JUMP_IF_FALSE);
+		emitByte(OP_POP); // Pop condition
+	}
+
+	// Handle increment clause
+	if (!match(TOKEN_RIGHT_PAREN)) {
+		// Jump past increment into loop body
+		int bodyJump = emitJump(OP_JUMP);
+
+		// Get offset for increment bytecode
+		size_t incrementStart = currentChunk()->count;
+
+		// Handle increment expression and discard its value
+		expression();
+		emitByte(OP_POP);
+
+		// Find closing parenthesis
+		consume(TOKEN_RIGHT_PAREN, "Expect ')' after for clause.");
+
+		// Start first loop
+		emitLoop(loopStart);
+
+		// Set start to increment for each successive loop
+		loopStart = incrementStart;
+
+		// Patch jump to properly jump past increment
+		patchJump(bodyJump);
+	}
+
+	// Handle looping code
+	statement();
+
+	// Emit bytecode
+	emitLoop(loopStart);
+
+	// Patch jump to ensure it leaves loop
+	if (exitJump != -1 ) {
+		patchJump(exitJump);
+		emitByte(OP_POP);
+	}
+
+	endScope();
+}
+
 // Handle branching based on value at top of stack
 static void ifStatement() {
 	// Handle parentheses and condition
@@ -612,6 +690,9 @@ static void statement() {
 	// Handle print statement
 	if (match(TOKEN_PRINT)) {
 		printStatement();
+	// Handle for statement
+	} else if (match(TOKEN_FOR)) {
+		forStatement();
 	// Handle if statement
 	} else if (match(TOKEN_IF)) {
 		ifStatement();
