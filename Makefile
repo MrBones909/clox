@@ -19,10 +19,10 @@ BIN = $(BIN_DIR)/clox
 .PHONY: default all test clean bear
 
 # Default target
-default: clean $(BIN)
+default: bear
 
 # Run all targets
-all: clean $(BIN) test
+all: clean $(BIN)
 
 # Link object files into final binary
 $(BIN): $(OBJ)
@@ -51,9 +51,10 @@ clean:
 # Make with bear configuration tool
 bear:
 	@if command -v bear >/dev/null 2>&1; then				 		\
-		make clean && bear -- make;									\
+		bear -- make all;											\
 	else															\
 		echo "Bear clang configuration generator not installed." 	\
 		      "Try installing it from your package manager or"	 	\
 			  "GitHub: https://github.com/rizsotto/bear"; 		 	\
+	make all;														\
 	fi

@@ -10,8 +10,7 @@ This is an implementation of the clox programming language from Robert Nystrom's
 
 Simply run the `make` command.
 It will automatically clean out old build results and place the executable in the `bin/` directory.
-
-To automatically clean out old build results and configs and then build a new executable and configs with Bear, run `make bear`.
+If `bear` is installed it will also generate a new `compile_commands.json`.
 
 ### Prerequisites
 
