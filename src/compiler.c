@@ -55,8 +55,18 @@ typedef struct {
 	int depth;
 } Local;
 
+// Enum for tracking whether function is top-level or user defined
+typedef enum {
+	TYPE_FUNCTION,
+	TYPE_SCRIPT
+} FunctionType;
+
 // Compiler struct for tracking state
 typedef struct {
+	// Implicit top-level function
+	ObjFunction* function;
+	FunctionType type;
+	
 	// Local variable tracking
 	Local locals[UINT8_COUNT];
 	size_t localCount;
@@ -75,12 +85,10 @@ Parser parser;
 // Global pointer for tracking current compiler state
 Compiler* current = NULL;
 
-// Bytecode chunk being compiled
-Chunk* compilingChunk;
-
 // Return current bytecode chunk
 static Chunk* currentChunk() {
-	return compilingChunk;
+	// Current chunk is always owned by current function
+	return &current->function->chunk;
 }
 
 // Handle error messaging and flag
@@ -235,25 +243,42 @@ static void patchJump(int offset) {
 }
 
 // Initialize compiler
-static void initCompiler(Compiler* compiler) {
+static void initCompiler(Compiler* compiler, FunctionType type) {
+	// Create function of given type
+	compiler->function 	= NULL;
+	compiler->type		= type;
+
 	// Initialize fields
 	compiler->localCount = 0;
 	compiler->scopeDepth = 0;
 
+	// Initialize function
+	compiler->function = newFunction();
+
 	// Point global pointer at it
 	current = compiler;
+
+	// Compiler claims stack slot 0 for unnamed implicit function
+	Local* local = &current->locals[current->localCount++];
+	local->depth 		= 0;
+	local->name.start 	= "";
+	local->name.length	= 0;
 }
 
-// Emit return code to end of chunk
-static void endCompiler() {
+// Emit return code to end of chunk and return current function
+static ObjFunction* endCompiler() {
 	emitReturn();
+	ObjFunction* function = current->function;
 
 // Dump chunk of bytecode to terminal for debugging
 #ifdef DEBUG_PRINT_CODE
 	if (!parser.hadError) {
-		disassembleChunk(currentChunk(), "code");
+		// Takes user-defined function name or sets name to <script> if NULL
+		disassembleChunk(currentChunk(), function->name != NULL ? function->name->chars : "<script>");
 	}
 #endif
+
+	return function;
 }
 
 // Start a new scope
@@ -899,16 +924,13 @@ static ParseRule* getRule(TokenType type) {
 }
 
 // Begin compilation of source to bytecode
-bool compile(const char* source, Chunk* chunk) {
+ObjFunction* compile(const char* source) {
 	// Initialize scanner
 	initScanner(source);
 
-	// Initialize compiler
+	// Initialize compiler with script type top-level function
 	Compiler compiler;
-	initCompiler(&compiler);
-
-	// Initialize chunk
-	compilingChunk = chunk;
+	initCompiler(&compiler, TYPE_SCRIPT);
 
 	// Initialize parser error handling
 	parser.hadError = false;
@@ -925,9 +947,9 @@ bool compile(const char* source, Chunk* chunk) {
 	// Look for end of file
 	consume(TOKEN_EOF, "Expect end of expression.");
 
-	// End program
-	endCompiler();
+	// End program and get pointer to compiled function
+	ObjFunction* function = endCompiler();
 
-	// Return success or failure
-	return !parser.hadError;
+	// Return pointer to compiled function if no error
+	return parser.hadError ? NULL : function;
 }

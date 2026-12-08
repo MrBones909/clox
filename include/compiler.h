@@ -14,6 +14,6 @@
  * Compiles source code to bytecode chunk 
  * Returns true if successful, false if error occurred
  */
-bool compile(const char* source, Chunk* chunk);
+ObjFunction* compile(const char* source);
 
 #endif

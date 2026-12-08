@@ -107,6 +107,10 @@ ObjString* copyString(const char* chars, size_t length) {
 
 // Helper for printing function object
 static void printFunction(ObjFunction* function) {
+	if (function->name == NULL) {
+		printf("<script>");
+		return;
+	}
 	printf("<fn %s>", function->name->chars);
 }
 
