@@ -145,7 +145,7 @@ InterpretResult run() {
 
 #ifdef DEBUG_STACK_TRACE
 	// Print stack trace header
-	printf("== stack ==\n");
+	printf("== stack trace ==\n");
 #endif
 
 	// Main loop
@@ -155,7 +155,6 @@ InterpretResult run() {
 // Print the current state of the stack if in debug build
 #ifdef DEBUG_STACK_TRACE
 		// Print stack trace
-		printf("Stack:\t");
 		for (Value* slot = vm.stack; slot < vm.stackTop; slot++) {
 			printf("[ ");
 			printValue(*slot);
@@ -169,6 +168,7 @@ InterpretResult run() {
 		// Disassemble instructions as they run
 		disassembleInstruction(&frame->function->chunk,
 				(int)(frame->ip - frame->function->chunk.code));
+		printf("\n");
 #endif
 
 		uint8_t instruction;
