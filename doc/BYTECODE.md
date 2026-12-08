@@ -341,44 +341,52 @@
 
 ## `OP_JUMP`
 
-**Purpose:** TODO
+**Purpose:** Jumps ahead to the given offset.
 
-**Inputs:** TODO
+**Inputs:** Offset of instruction to jump to, stored in bytes 2 and 3.
 
-**Outputs:** TODO
+**Outputs:** None.
 
 ```asm
 // Offset - Opcode - Index
-TODO
-// Stack: stackTop
+0000    OP_JUMP       0004
+0003    OP_TRUE
+0004    OP_FALSE
+// Stack: [false] stackTop
 ```
 
 ## `OP_JUMP_IF_FALSE`
 
-**Purpose:** TODO
+**Purpose:** Jumps ahead to the given offset if the value at the top of the stack is falsey.
 
-**Inputs:** TODO
+**Inputs:** Value from top of the stack and offset of instruction to jump to, stored in bytes 2 and 3.
 
-**Outputs:** TODO
+**Outputs:** None.
 
 ```asm
 // Offset - Opcode - Index
-TODO
-// Stack: stackTop
+0000    OP_FALSE
+0001    OP_JUMP_IF_FALSE  0005
+0004    OP_FALSE
+0005    OP_TRUE
+// Stack: [true] stackTop
 ```
 
 ## `OP_LOOP`
 
-**Purpose:** TODO
+**Purpose:** Jumps backward to the given offset.
 
-**Inputs:** TODO
+**Inputs:** Offset of instruction to jump to, stored in bytes 2 and 3.
 
-**Outputs:** TODO
+**Outputs:** None.
 
 ```asm
 // Offset - Opcode - Index
-TODO
-// Stack: stackTop
+0000    OP_JUMP       0004
+0003    OP_TRUE
+0004    OP_LOOP       0003
+0007    OP_POP
+// Stack: [true] stackTop
 ```
 
 ## `OP_RETURN`
