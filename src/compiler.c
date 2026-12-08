@@ -62,8 +62,11 @@ typedef enum {
 } FunctionType;
 
 // Compiler struct for tracking state
-typedef struct {
-	// Implicit top-level function
+typedef struct Compiler {
+	// Pointer to compiler enclosing this one
+	struct Compiler* enclosing;
+	
+	// Current function
 	ObjFunction* function;
 	FunctionType type;
 	
@@ -244,6 +247,9 @@ static void patchJump(int offset) {
 
 // Initialize compiler
 static void initCompiler(Compiler* compiler, FunctionType type) {
+	// Remember enclosing compiler
+	compiler->enclosing = current;
+
 	// Create function of given type
 	compiler->function 	= NULL;
 	compiler->type		= type;
@@ -265,9 +271,11 @@ static void initCompiler(Compiler* compiler, FunctionType type) {
 	local->name.length	= 0;
 }
 
-// Emit return code to end of chunk and return current function
+// Emit return code at end of function and return current function
 static ObjFunction* endCompiler() {
 	emitReturn();
+
+	// Get current function
 	ObjFunction* function = current->function;
 
 // Dump chunk of bytecode to terminal for debugging
@@ -278,6 +286,10 @@ static ObjFunction* endCompiler() {
 	}
 #endif
 
+	// Return global pointer to enclosing compiler
+	current = current->enclosing;
+
+	// Return function object
 	return function;
 }
 
@@ -431,6 +443,8 @@ static uint8_t parseVariable(const char* errorMessage) {
 
 // Mark a variable as initialized by setting correct depth
 static void markInitialized() {
+	// Functions skip this
+	if (current->scopeDepth == 0) return;
 	// Set last local's scope depth
 	current->locals[current->localCount - 1].depth =
 		current->scopeDepth;
@@ -479,6 +493,44 @@ static void block() {
 
 	// Consume end of block
 	consume(TOKEN_RIGHT_BRACE, "Expect '}' after block.");
+}
+
+// Handle function body
+static void function(FunctionType type) {
+	// Initialize a new compiler for function
+	Compiler compiler;
+	initCompiler(&compiler, type);
+	
+	// Start function scope
+	beginScope();
+
+	// Handle function header
+	consume(TOKEN_LEFT_PAREN, 	"Expect '(' after function name.");
+	consume(TOKEN_RIGHT_PAREN, 	"Expect ')' after parameters.");
+	consume(TOKEN_LEFT_BRACE, 	"Expect '{' before function body.");
+
+	// Compile function body
+	block();
+
+	// Store function name as constant
+	ObjFunction* function = endCompiler();
+	emitBytes(OP_CONSTANT, makeConstant(OBJ_VAL(function)));
+}
+
+// Handle function declaration
+static void funDeclaration() {
+	// Parse and store function name
+	uint8_t global = parseVariable("Expect function name.");
+
+	// Allow functions to call themselves
+	// Initializes function name before body is processed
+	markInitialized();
+
+	// Process function body based on type
+	function(TYPE_FUNCTION);
+
+	// Define function as a global variable
+	defineVariable(global);
 }
 
 // Handle variable declaration
@@ -698,8 +750,11 @@ static void synchronize() {
 
 // Handle declarations
 static void declaration() {
+	// If function declaration forward to funDeclaration()
+	if (match(TOKEN_FUN)) {
+		funDeclaration();
 	// If variable declaration forward to varDeclaration()
-	if (match(TOKEN_VAR)) {
+	} else if (match(TOKEN_VAR)) {
 		varDeclaration();
 	// If not a declaration forward to statement()
 	} else {
