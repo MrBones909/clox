@@ -264,6 +264,11 @@ static void initCompiler(Compiler* compiler, FunctionType type) {
 	// Point global pointer at it
 	current = compiler;
 
+	// Store function name
+	if (type != TYPE_SCRIPT) {
+		current->function->name = copyString(parser.previous.start, parser.previous.length);
+	}
+
 	// Compiler claims stack slot 0 for unnamed implicit function
 	Local* local = &current->locals[current->localCount++];
 	local->depth 		= 0;
@@ -506,6 +511,21 @@ static void function(FunctionType type) {
 
 	// Handle function header
 	consume(TOKEN_LEFT_PAREN, 	"Expect '(' after function name.");
+	if (!check(TOKEN_RIGHT_PAREN)) {
+		// Parse comma-separated function parameters
+		do {
+			// Increment arity for each parameter
+			current->function->arity++;
+
+			// Handle too many parameters
+			if (current->function->arity > 255) {
+				errorAtCurrent("Can't have more than 255 parameters.");
+			}
+			// Parse each parameter as variables
+			uint8_t constant = parseVariable("Expect parameter name.");
+			defineVariable(constant);
+		} while (match(TOKEN_COMMA));
+	}
 	consume(TOKEN_RIGHT_PAREN, 	"Expect ')' after parameters.");
 	consume(TOKEN_LEFT_BRACE, 	"Expect '{' before function body.");
 
