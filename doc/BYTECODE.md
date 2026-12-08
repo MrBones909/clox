@@ -386,7 +386,7 @@
 0003    OP_TRUE
 0004    OP_LOOP       0003
 0007    OP_POP
-// Stack: [true] stackTop
+// Stack: [true] [true] [true] [true] ... stackTop
 ```
 
 ## `OP_RETURN`
