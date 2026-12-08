@@ -17,7 +17,7 @@ There are four debug modes which can be built via `make` targets:
 - `DEBUG_CODE`: outputs the program's disassembly
 - `DEBUG_STACK`: outputs the state of the stack as the program runs
 - `DEBUG_TRACE`: outputs the state of the stack and the current instruction's disassembly as the program runs
-- `DEBUG`: does both DEBUG_CODE and DEBUG_STACK
+- `DEBUG`: outputs the program's disassembly and then outputs the state of the stack as the program runs
 
 ### Prerequisites
 
