@@ -26,11 +26,18 @@ void* reallocate(void* pointer, size_t oldSize, size_t newSize) {
 static void freeObject(Obj* object) {
 	// Free data associated with specific types of objects
 	switch (object->type) {
-		case OBJ_STRING:
+		case OBJ_FUNCTION: {
+			ObjFunction* function = (ObjFunction*)object;
+			freeChunk(&function->chunk);
+			FREE(ObjFunction, object);
+			break;
+		}
+		case OBJ_STRING: {
 			ObjString* string = (ObjString*)object;
 			FREE_ARRAY(char, string->chars, string->length + 1);
 			FREE(ObjString, object);
 			break;
+		}
 	}
 }
 

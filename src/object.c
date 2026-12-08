@@ -21,6 +21,20 @@ static Obj* allocateObject(size_t size, ObjType type) {
 	return object;
 }
 
+// Create a new initialized function object on the heap
+ObjFunction* newFunction() {
+	// Create function object on the heap
+	ObjFunction* function = ALLOCATE_OBJ(ObjFunction, OBJ_FUNCTION);
+
+	// Initialize fields
+	function->arity = 0;
+	function->name	= NULL;
+	initChunk(&function->chunk);
+	
+	// Return initialized function
+	return function;
+}
+
 // Create a new string object on the heap
 static ObjString* allocateString(char* chars, size_t length, uint32_t hash) {
 	// Create string object on the heap
@@ -91,10 +105,18 @@ ObjString* copyString(const char* chars, size_t length) {
 	return allocateString(heapChars, length, hash);
 }
 
+// Helper for printing function object
+static void printFunction(ObjFunction* function) {
+	printf("<fn %s>", function->name->chars);
+}
+
 // Print object's value
 void printObject(Value value) {
 	// Handle different types of objects
 	switch (OBJ_TYPE(value)) {
+		case OBJ_FUNCTION:
+			printFunction(AS_FUNCTION(value));
+			break;
 		case OBJ_STRING:
 			// Print as a C string
 			printf("%s", AS_CSTRING(value));

@@ -6,6 +6,7 @@
 #define CLOX_OBJECT_H
 
 #include "common.h"
+#include "chunk.h"
 #include "value.h"
 
 /**
@@ -14,9 +15,19 @@
 #define OBJ_TYPE(value)		(AS_OBJ(value)->type)
 
 /**
+ * Macro to check if object is a function
+ */
+#define IS_FUNCTION(value)	isObjType(value, OBJ_FUNCTION)
+
+/**
  * Macro to check if object is a string
  */
 #define IS_STRING(value)	isObjType(value, OBJ_STRING)
+
+/**
+ * Macro to return ObjFunction pointer from Value
+ */
+#define AS_FUNCTION(value)	((ObjFunction*)AS_OBJ(value))
 
 /**
  * Macro to return ObjString pointer from Value
@@ -32,6 +43,7 @@
  * Valid heap allocated data types
  */
 typedef enum {
+	OBJ_FUNCTION,
 	OBJ_STRING,
 } ObjType;
 
@@ -45,6 +57,19 @@ struct Obj {
 };
 
 /**
+ * Function type heap allocated data object
+ */
+typedef struct {
+	Obj obj;
+	// Number of expected parameters
+	int arity;
+	// Function body
+	Chunk chunk;
+	// Function name
+	ObjString* name;
+} ObjFunction;
+
+/**
  * String type heap allocated data object
  */
 struct ObjString {
@@ -54,6 +79,11 @@ struct ObjString {
 	// Hash code
 	uint32_t hash;
 };
+
+/**
+ * Create a new zero-initialized function object
+ */
+ObjFunction* newFunction();
 
 /**
  * Produce a string object from a char array
