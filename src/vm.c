@@ -34,11 +34,18 @@ static void runtimeError(const char* format, ...) {
 	// Add newline to stderr output
 	fputs("\n", stderr);
 
-	// Get and display error location
-	CallFrame* frame 	= &vm.frames[vm.frameCount - 1];
-	size_t instruction	= frame->ip - frame->function->chunk.code - 1;
-	size_t line			= frame->function->chunk.lines[instruction];
-	fprintf(stderr, "[line %zu] in script\n", line);
+	// Output stack trace
+	for (size_t i = vm.frameCount - 1; i >= 0; i--) {
+		CallFrame* frame 		= &vm.frames[i];
+		ObjFunction* function	= frame->function;
+		size_t instruction		= frame->ip - function->chunk.code - 1;
+		fprintf(stderr, "[line %zu] in ", function->chunk.lines[instruction]);
+		if (function->name == NULL) {
+			fprintf(stderr, "script\n");
+		} else {
+			fprintf(stderr, "%s()\n", function->name->chars);
+		}
+	}
 
 	// Reset stack
 	resetStack();
@@ -81,6 +88,46 @@ Value pop() {
 // Peek at a value at the given location in the stack
 static Value peek(size_t distance) {
 	return vm.stackTop[-1 - distance];
+}
+
+// Interpret function call
+static bool call(ObjFunction* function, size_t argCount) {
+	// Handle wrong amount of arguments
+	if (argCount != function->arity) {
+		runtimeError("Expected %d but got %zu.", function->arity, argCount);
+		return false;
+	}
+
+	// Handle stack overflow from too many call frames
+	if (vm.frameCount == FRAMES_MAX) {
+		runtimeError("Stack overflow.");
+		return false;
+	}
+
+	// Initialize next call frame on the stack
+	CallFrame* frame 	= &vm.frames[vm.frameCount++];
+	frame->function 	= function;
+	frame->ip			= function->chunk.code;
+	// Align with arguments on the stack
+	frame->slots		= vm.stackTop - argCount - 1;
+	return true;
+}
+
+// Handle call to value
+static bool callValue(Value callee, size_t argCount) {
+	if (IS_OBJ(callee)) {
+		switch (OBJ_TYPE(callee)) {
+			case OBJ_FUNCTION:
+				// Interpret function call
+				return call(AS_FUNCTION(callee), argCount);
+			default:
+				// Break for non-callable object type
+				break;
+		}
+	}
+	// Report invalid call
+	runtimeError("Can only call functions and classes.");
+	return false;
 }
 
 // Determine if a value is falsey
@@ -341,13 +388,45 @@ InterpretResult run() {
 				frame->ip -= offset;
 				break;
 			}
+			case OP_CALL: {
+				// Get argument count
+				size_t argCount = READ_BYTE();
+
+				// Handle failed call
+				if (!callValue(peek(argCount), argCount)) {
+					return INTERPRET_RUNTIME_ERROR;
+				}
+				// Update frame pointer
+				frame = &vm.frames[vm.frameCount - 1];
+				break;
+			}
 			case OP_RETURN:
 #ifdef DEBUG_STACK_TRACE
 				// Print stack trace end
 				printf("\n");
 #endif
-				// Exit interpreter
-				return INTERPRET_OK;
+				// Pop passed result
+				Value result = pop();
+
+				// Remove call frame
+				vm.frameCount--;
+
+				// If at top-level, end program
+				if (vm.frameCount == 0) {
+					pop();
+					return INTERPRET_OK;
+				}
+
+				// Update stack pointer
+				vm.stackTop = frame->slots;
+
+				// Push result to stack
+				push(result);
+
+				// Go to next frame
+				frame = &vm.frames[vm.frameCount - 1];
+
+				break;
 		}
 	}
 
@@ -365,14 +444,13 @@ InterpretResult interpret(const char* source) {
 	ObjFunction* function = compile(source);
 	if (function == NULL) return INTERPRET_COMPILE_ERROR;
 
-	// Push function to stack and create its call frame
+	// Push function to stack
 	push(OBJ_VAL(function));
-	CallFrame* frame 	= &vm.frames[vm.frameCount++];
-	frame->function		= function;
-	frame->ip			= function->chunk.code;
-	frame->slots		= vm.stack;
 
-	// Execute code
+	// Execute top-level implicit function
+	call(function, 0);
+
+	// Run virtual machine
 	return run();
 }
 

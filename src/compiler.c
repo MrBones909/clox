@@ -207,6 +207,8 @@ static int emitJump(uint8_t instruction) {
 
 // Append a return code to a chunk
 static void emitReturn() {
+	// Implicitly return nil
+	emitByte(OP_NIL);
 	emitByte(OP_RETURN);
 }
 
@@ -269,7 +271,7 @@ static void initCompiler(Compiler* compiler, FunctionType type) {
 		current->function->name = copyString(parser.previous.start, parser.previous.length);
 	}
 
-	// Compiler claims stack slot 0 for unnamed implicit function
+	// Compiler claims stack slot 0 for function
 	Local* local = &current->locals[current->localCount++];
 	local->depth 		= 0;
 	local->name.start 	= "";
@@ -467,6 +469,30 @@ static void defineVariable(uint8_t global) {
 
 	// Compile global declaration
 	emitBytes(OP_DEFINE_GLOBAL, global);
+}
+
+// Compile and count arguments
+static uint8_t argumentList() {
+	// Keep count of arguments
+	uint8_t argCount = 0;
+	
+	// If not at end of argument list
+	if (!check(TOKEN_RIGHT_PAREN)) {
+		// Parse comma-separated arguments as expressions
+		do {
+			expression();
+			// Ensure we don't pass argument limit
+			if (argCount == 255) error("Can't have more than 255 arguments.");
+			// Count argument
+			argCount++;
+		} while (match(TOKEN_COMMA));
+	}
+
+	// Handle end of arguments
+	consume(TOKEN_RIGHT_PAREN, "Expect ')' after arguments.");
+
+	// Return count to caller
+	return argCount;
 }
 
 // Parse and operator
@@ -922,6 +948,12 @@ static void binary(bool canAssign) {
 	}
 }
 
+// Handle function call expression
+static void call(bool canAssign) {
+	uint8_t argCount = argumentList();
+	emitBytes(OP_CALL, argCount);
+}
+
 // Handle literals with dedicated opcodes
 static void literal(bool canAssign) {
 	switch (parser.previous.type) {
@@ -951,7 +983,7 @@ static void unary(bool canAssign) {
 // Array of ParseRules, the parser table
 // Uses designated initializer syntax to avoid having to count indexes
 ParseRule rules[] = {
-    [TOKEN_LEFT_PAREN]    = {grouping,  NULL,	  PREC_NONE},
+    [TOKEN_LEFT_PAREN]    = {grouping,  call,	  PREC_CALL},
     [TOKEN_RIGHT_PAREN]   = {NULL, 		NULL,	  PREC_NONE},
     [TOKEN_LEFT_BRACE]    = {NULL, 		NULL,	  PREC_NONE},
     [TOKEN_RIGHT_BRACE]   = {NULL, 		NULL,	  PREC_NONE},

@@ -31,7 +31,8 @@
 | [`OP_JUMP`](#OP_JUMP)     | 3      | 0b00010100   | 20      |
 | [`OP_JUMP_IF_FALSE`](#OP_JUMP_IF_FALSE) | 3 | 0b00010101   | 21      |
 | [`OP_LOOP`](#OP_LOOP)     | 3      | 0b00010110   | 22      |
-| [`OP_RETURN`](#OP_RETURN)   | 1      | 0b00010111   | 23      |
+| [`OP_CALL`](#OP_CALL)     | 2      | 0b00010111   | 23      |
+| [`OP_RETURN`](#OP_RETURN)   | 1      | 0b00011000   | 24      |
 
 ## `OP_CONSTANT`
 
@@ -389,18 +390,33 @@
 // Stack: [true] [true] [true] [true] ... stackTop
 ```
 
-## `OP_RETURN`
+## `OP_CALL`
 
-**Purpose:** Exits the interpreter (temporary).
+**Purpose:** Calls a predefined function.
 
-**Inputs:** None (temporary).
+**Inputs:** Number of arguments stored in byte 2.
+Will take amount of values from stack equivalent to number of arguments specified.
 
-**Outputs:** None (temporary).
+**Outputs:** Result of function on the stack.
 
 ```asm
 // Offset - Opcode - Index
-0000    OP_CONSTANT     0
-0002    OP_RETURN
+// TODO
+// Stack: stackTop
+```
+
+## `OP_RETURN`
+
+**Purpose:** Returns from function to caller or ends program.
+
+**Inputs:** Result from previous call popped from the stack.
+
+**Outputs:** Discard call frame and then push result back onto stack.
+Implicitly returns nil if no value given by function.
+
+```asm
+// Offset - Opcode - Index
+// TODO
 // Stack: stackTop
 ```
 
