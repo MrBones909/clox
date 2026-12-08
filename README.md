@@ -12,11 +12,12 @@ Simply run the `make` command.
 It will automatically clean out old build results and place the executable in the `bin/` directory.
 If `bear` is installed it will also generate a new `compile_commands.json`.
 
-There are three debug modes which can be built via `make` targets:
+There are four debug modes which can be built via `make` targets:
 
 - `DEBUG_CODE`: outputs the bytecode created by the compiler for the virtual machine
 - `DEBUG_STACK`: outputs the state of the stack as the program runs
-- `DEBUG`: does both
+- `DEBUG_TRACE`: outputs the state of the stack and the current instruction's disassembly as the program runs
+- `DEBUG`: does both DEBUG_CODE and DEBUG_STACK
 
 ### Prerequisites
 

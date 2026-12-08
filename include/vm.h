@@ -5,24 +5,37 @@
 #ifndef CLOX_VM_H
 #define CLOX_VM_H
 
-#include "chunk.h"
+#include "common.h"
+#include "object.h"
 #include "value.h"
 #include "table.h"
 
 /**
- * Define maximum size of a stack
+ * Define maximum size of the stack and its call frames
  */
-#define STACK_MAX 256
+#define FRAMES_MAX	64
+#define STACK_MAX 	(FRAMES_MAX * UINT8_COUNT)
+
+/**
+ * Frame of the call stack
+ * Contains a function and its local variables
+ */
+typedef struct {
+	ObjFunction* function;
+	// Instruction pointer
+	uint8_t* ip;
+	Value* slots;
+} CallFrame;
 
 /**
  * Virtual machine data structure
  * Executes an array of bytecode chunks
  */
 typedef struct {
-	// Bytecode chunk
-	Chunk* chunk;
-	// Instruction pointer
-	uint8_t* ip;
+	// Array of call frames
+	CallFrame frames[FRAMES_MAX];
+	size_t frameCount;
+
 	// Value stack
 	Value stack[STACK_MAX];
 	Value* stackTop;

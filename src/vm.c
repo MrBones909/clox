@@ -5,7 +5,6 @@
 #include <stdarg.h>
 #include <string.h>
 
-#include "common.h"
 #include "debug.h"
 #include "object.h"
 #include "memory.h"
@@ -17,7 +16,8 @@ VM vm;
 
 // Reset stack pointer to beginning of array
 static void resetStack() {
-	vm.stackTop = vm.stack;
+	vm.stackTop   = vm.stack;
+	vm.frameCount = 0;
 }
 
 // Handle errors during interpreter runtime
@@ -35,8 +35,9 @@ static void runtimeError(const char* format, ...) {
 	fputs("\n", stderr);
 
 	// Get and display error location
-	size_t instruction = vm.ip - vm.chunk->code - 1;
-	size_t line = vm.chunk->lines[instruction];
+	CallFrame* frame 	= &vm.frames[vm.frameCount - 1];
+	size_t instruction	= frame->ip - frame->function->chunk.code - 1;
+	size_t line			= frame->function->chunk.lines[instruction];
 	fprintf(stderr, "[line %zu] in script\n", line);
 
 	// Reset stack
@@ -113,16 +114,18 @@ static void concatenate() {
 
 // Run vm's interpreter
 InterpretResult run() {
+	// Get topmost call frame
+	CallFrame* frame = &vm.frames[vm.frameCount - 1];
 
 // Read byte and increment pointer
-#define READ_BYTE() (*vm.ip++)
+#define READ_BYTE() (*frame->ip++)
 
 // Read 2 bytes (16 bit operand)
 #define READ_SHORT()		\
-	(vm.ip += 2, (uint16_t)((vm.ip[-2] << 8) | vm.ip[-1]))
+	(frame->ip += 2, (uint16_t)((frame->ip[-2] << 8) | frame->ip[-1]))
 
-// Read all bytes that make up a constant
-#define READ_CONSTANT() (vm.chunk->constants.values[READ_BYTE()])
+// Read constant pool address
+#define READ_CONSTANT() (frame->function->chunk.constants.values[READ_BYTE()])
 
 // Return string from constant pool
 #define READ_STRING() AS_STRING(READ_CONSTANT());
@@ -140,7 +143,7 @@ InterpretResult run() {
 		push(valueType(a op b));							\
 	} while (false)
 
-#ifdef DEBUG_TRACE_EXECUTION
+#ifdef DEBUG_STACK_TRACE
 	// Print stack trace header
 	printf("== stack ==\n");
 #endif
@@ -149,8 +152,8 @@ InterpretResult run() {
 	// Reads a single bytecode instruction each loop
 	for (;;) {
 
-// Disassemble and print instructions if in debug mode
-#ifdef DEBUG_TRACE_EXECUTION
+// Print the current state of the stack if in debug build
+#ifdef DEBUG_STACK_TRACE
 		// Print stack trace
 		printf("Stack:\t");
 		for (Value* slot = vm.stack; slot < vm.stackTop; slot++) {
@@ -159,6 +162,13 @@ InterpretResult run() {
 			printf(" ]");
 		}
 		printf("\n");
+#endif
+
+// Disassemble and print current instruction if in debug build
+#ifdef DEBUG_TRACE_EXECUTION
+		// Disassemble instructions as they run
+		disassembleInstruction(&frame->function->chunk,
+				(int)(frame->ip - frame->function->chunk.code));
 #endif
 
 		uint8_t instruction;
@@ -189,8 +199,8 @@ InterpretResult run() {
 				// Get slot of local variable
 				uint8_t slot = READ_BYTE();
 
-				// Push value from slot to top of stack
-				push(vm.stack[slot]);
+				// Push value from slot to top of call frame
+				push(frame->slots[slot]);
 				break;
 			}
 			case OP_SET_LOCAL: {
@@ -314,7 +324,7 @@ InterpretResult run() {
 				uint16_t offset = READ_SHORT();
 
 				// Move instruction pointer
-				vm.ip += offset;
+				frame->ip += offset;
 				break;
 		  	}
 			case OP_JUMP_IF_FALSE: {
@@ -322,17 +332,17 @@ InterpretResult run() {
 				uint16_t offset = READ_SHORT();
 
 				// Move instruction pointer
-				if (isFalsey(peek(0))) vm.ip += offset;
+				if (isFalsey(peek(0))) frame->ip += offset;
 				break;
 			}
 			case OP_LOOP: {
 				// Get offset to loop back to
 				uint16_t offset = READ_SHORT();
-				vm.ip -= offset;
+				frame->ip -= offset;
 				break;
 			}
 			case OP_RETURN:
-#ifdef DEBUG_TRACE_EXECUTION
+#ifdef DEBUG_STACK_TRACE
 				// Print stack trace end
 				printf("\n");
 #endif
@@ -351,25 +361,18 @@ InterpretResult run() {
 
 // Interpret and load source code into vm's compiler
 InterpretResult interpret(const char* source) {
-	// Initialize chunk of bytecode
-	Chunk chunk;
-	initChunk(&chunk);
+	// Get top-level implicit function
+	ObjFunction* function = compile(source);
+	if (function == NULL) return INTERPRET_COMPILE_ERROR;
 
-	// Handle failed compile
-	if (!compile(source, &chunk)) {
-		freeChunk(&chunk);
-		return INTERPRET_COMPILE_ERROR;
-	}
-
-	// Set vm pointers
-	vm.chunk = &chunk;
-	vm.ip	 = vm.chunk->code;
+	// Push function to stack and create its call frame
+	push(OBJ_VAL(function));
+	CallFrame* frame 	= &vm.frames[vm.frameCount++];
+	frame->function		= function;
+	frame->ip			= function->chunk.code;
+	frame->slots		= vm.stack;
 
 	// Execute code
-	InterpretResult result = run();
-
-	// Free memory
-	freeChunk(&chunk);
-	return result;
+	return run();
 }
 
