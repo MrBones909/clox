@@ -733,6 +733,22 @@ static void printStatement() {
 	emitByte(OP_PRINT);
 }
 
+// Handle return statement
+static void returnStatement() {
+	// Fail if used outside of a function
+	if (current->type == TYPE_SCRIPT) error("Can't return from top-level code.");
+
+	if (match(TOKEN_SEMICOLON)) {
+		// Return nil
+		emitReturn();
+	} else {
+		// Parse returned expression
+		expression();
+		consume(TOKEN_SEMICOLON, "Expect ';' after return value.");
+		emitByte(OP_RETURN);
+	}
+}
+
 // Handle while statement
 static void whileStatement() {
 	// Remember start point of loop
@@ -822,6 +838,9 @@ static void statement() {
 	// Handle if statement
 	} else if (match(TOKEN_IF)) {
 		ifStatement();
+	// Handle return statement
+	} else if (match(TOKEN_RETURN)) {
+		returnStatement();
 	// Handle while statement
 	} else if (match(TOKEN_WHILE)) {
 		whileStatement();
