@@ -2,6 +2,7 @@
  * Virtual machine implementations
  */
 
+#include <time.h>
 #include <stdarg.h>
 #include <string.h>
 
@@ -13,6 +14,11 @@
 
 // Single global virtual machine instance
 VM vm;
+
+// Native clock function
+static Value clockNative(size_t argCount, Value* args) {
+	return NUMBER_VAL((double)clock() / CLOCKS_PER_SEC);
+}
 
 // Reset stack pointer to beginning of array
 static void resetStack() {
@@ -51,12 +57,24 @@ static void runtimeError(const char* format, ...) {
 	resetStack();
 }
 
+// Define a new native function with C function pointer
+static void defineNative(const char* name, NativeFn function) {
+	push(OBJ_VAL(copyString(name, strlen(name))));
+	push(OBJ_VAL(newNative(function)));
+	tableSet(&vm.globals, AS_STRING(vm.stack[0]), vm.stack[1]);
+	pop();
+	pop();
+}
+
 // Initialize vm
 void initVM() {
 	resetStack();
 	vm.objects = NULL;
 	initTable(&vm.globals);
 	initTable(&vm.strings);
+
+	// Define native functions
+	defineNative("clock", clockNative);
 }
 
 // Free vm
@@ -120,6 +138,13 @@ static bool callValue(Value callee, size_t argCount) {
 			case OBJ_FUNCTION:
 				// Interpret function call
 				return call(AS_FUNCTION(callee), argCount);
+			case OBJ_NATIVE:
+				// Interpret native function call
+				NativeFn native	= AS_NATIVE(callee);
+				Value result	= native(argCount, vm.stackTop - argCount);
+				vm.stackTop	   -= argCount + 1;
+				push(result);
+				return true;
 			default:
 				// Break for non-callable object type
 				break;

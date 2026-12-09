@@ -20,6 +20,11 @@
 #define IS_FUNCTION(value)	isObjType(value, OBJ_FUNCTION)
 
 /**
+ * Macro to check if object is a native function
+ */
+#define IS_NATIVE(value)	isObjType(value, OBJ_NATIVE)
+
+/**
  * Macro to check if object is a string
  */
 #define IS_STRING(value)	isObjType(value, OBJ_STRING)
@@ -28,6 +33,11 @@
  * Macro to return ObjFunction pointer from Value
  */
 #define AS_FUNCTION(value)	((ObjFunction*)AS_OBJ(value))
+
+/**
+ * Macro to return ObjNative pointer from Value
+ */
+#define AS_NATIVE(value)	(((ObjNative*)AS_OBJ(value))->function)
 
 /**
  * Macro to return ObjString pointer from Value
@@ -44,6 +54,7 @@
  */
 typedef enum {
 	OBJ_FUNCTION,
+	OBJ_NATIVE,
 	OBJ_STRING,
 } ObjType;
 
@@ -70,6 +81,20 @@ typedef struct {
 } ObjFunction;
 
 /**
+ * Pointer to C implementation of native function
+ */
+typedef Value (*NativeFn)(size_t argCount, Value* args);
+
+/**
+ * Native function heap allocated object
+ * Contains object header and pointer to native function implementation
+ */
+typedef struct {
+	Obj obj;
+	NativeFn function;
+} ObjNative;
+
+/**
  * String type heap allocated data object
  */
 struct ObjString {
@@ -84,6 +109,11 @@ struct ObjString {
  * Create a new zero-initialized function object
  */
 ObjFunction* newFunction();
+
+/**
+ * Wrap a native C function pointer in a new native function object
+ */
+ObjNative* newNative(NativeFn function);
 
 /**
  * Produce a string object from a char array
