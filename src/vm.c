@@ -43,7 +43,7 @@ static void runtimeError(const char* format, ...) {
 	// Output stack trace
 	for (size_t i = vm.frameCount - 1; i >= 0; i--) {
 		CallFrame* frame 		= &vm.frames[i];
-		ObjFunction* function	= frame->function;
+		ObjFunction* function	= frame->closure->function;
 		size_t instruction		= frame->ip - function->chunk.code - 1;
 		fprintf(stderr, "[line %zu] in ", function->chunk.lines[instruction]);
 		if (function->name == NULL) {
@@ -109,10 +109,10 @@ static Value peek(size_t distance) {
 }
 
 // Interpret function call
-static bool call(ObjFunction* function, size_t argCount) {
+static bool call(ObjClosure* closure, size_t argCount) {
 	// Handle wrong amount of arguments
-	if (argCount != function->arity) {
-		runtimeError("Expected %d but got %zu.", function->arity, argCount);
+	if (argCount != closure->function->arity) {
+		runtimeError("Expected %d but got %zu.", closure->function->arity, argCount);
 		return false;
 	}
 
@@ -124,8 +124,8 @@ static bool call(ObjFunction* function, size_t argCount) {
 
 	// Initialize next call frame on the stack
 	CallFrame* frame 	= &vm.frames[vm.frameCount++];
-	frame->function 	= function;
-	frame->ip			= function->chunk.code;
+	frame->closure	 	= closure;
+	frame->ip			= closure->function->chunk.code;
 	// Align with arguments on the stack
 	frame->slots		= vm.stackTop - argCount - 1;
 	return true;
@@ -135,9 +135,8 @@ static bool call(ObjFunction* function, size_t argCount) {
 static bool callValue(Value callee, size_t argCount) {
 	if (IS_OBJ(callee)) {
 		switch (OBJ_TYPE(callee)) {
-			case OBJ_FUNCTION:
-				// Interpret function call
-				return call(AS_FUNCTION(callee), argCount);
+			case OBJ_CLOSURE:
+				return call(AS_CLOSURE(callee), argCount);
 			case OBJ_NATIVE:
 				// Interpret native function call
 				NativeFn native	= AS_NATIVE(callee);
@@ -197,7 +196,7 @@ InterpretResult run() {
 	(frame->ip += 2, (uint16_t)((frame->ip[-2] << 8) | frame->ip[-1]))
 
 // Read constant pool address
-#define READ_CONSTANT() (frame->function->chunk.constants.values[READ_BYTE()])
+#define READ_CONSTANT() (frame->closure->function->chunk.constants.values[READ_BYTE()])
 
 // Return string from constant pool
 #define READ_STRING() AS_STRING(READ_CONSTANT());
@@ -238,8 +237,8 @@ InterpretResult run() {
 // Disassemble and print current instruction if in debug build
 #ifdef DEBUG_TRACE_EXECUTION
 		// Disassemble instructions as they run
-		disassembleInstruction(&frame->function->chunk,
-				(int)(frame->ip - frame->function->chunk.code));
+		disassembleInstruction(&frame->closure->function->chunk,
+				(int)(frame->ip - frame->closure->function->chunk.code));
 		printf("\n");
 #endif
 
@@ -425,6 +424,17 @@ InterpretResult run() {
 				frame = &vm.frames[vm.frameCount - 1];
 				break;
 			}
+			case OP_CLOSURE: {
+				// Get function from constants pool
+				ObjFunction* function = AS_FUNCTION(READ_CONSTANT());
+
+				// Wrap closure around it
+				ObjClosure* closure	= newClosure(function);
+
+				// Push closure to stack
+				push(OBJ_VAL(closure));
+				break;
+			}
 			case OP_RETURN:
 #ifdef DEBUG_STACK_TRACE
 				// Print stack trace end
@@ -472,8 +482,13 @@ InterpretResult interpret(const char* source) {
 	// Push function to stack
 	push(OBJ_VAL(function));
 
+	// Wrap top-level implicit function in a closure for vm
+	ObjClosure* closure = newClosure(function);
+	pop();
+	push(OBJ_VAL(closure));
+
 	// Execute top-level implicit function
-	call(function, 0);
+	call(closure, 0);
 
 	// Run virtual machine
 	return run();

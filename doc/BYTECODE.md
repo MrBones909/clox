@@ -32,7 +32,8 @@
 | [`OP_JUMP_IF_FALSE`](#OP_JUMP_IF_FALSE) | 3 | 0b00010101   | 21      |
 | [`OP_LOOP`](#OP_LOOP)     | 3      | 0b00010110   | 22      |
 | [`OP_CALL`](#OP_CALL)     | 2      | 0b00010111   | 23      |
-| [`OP_RETURN`](#OP_RETURN)   | 1      | 0b00011000   | 24      |
+| [`OP_CLOSURE`](#OP_CLOSURE)  | 2      | 0b00011000   | 24      |
+| [`OP_RETURN`](#OP_RETURN)   | 1      | 0b00011001   | 25      |
 
 ## `OP_CONSTANT`
 
@@ -398,6 +399,20 @@
 Will take amount of values from stack equivalent to number of arguments specified.
 
 **Outputs:** Result of function on the stack.
+
+```asm
+// Offset - Opcode - Index
+// TODO
+// Stack: stackTop
+```
+
+## `OP_CLOSURE`
+
+**Purpose:** TODO
+
+**Inputs:** Constant pool address of its function stored in byte 2.
+
+**Outputs:** Closure with pointer to function pushed to the stack.
 
 ```asm
 // Offset - Opcode - Index

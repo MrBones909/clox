@@ -25,6 +25,11 @@
 #define IS_NATIVE(value)	isObjType(value, OBJ_NATIVE)
 
 /**
+ * Macro to check if object is a closure
+ */
+#define IS_CLOSURE(value)	isObjType(value, OBJ_CLOSURE)
+
+/**
  * Macro to check if object is a string
  */
 #define IS_STRING(value)	isObjType(value, OBJ_STRING)
@@ -38,6 +43,11 @@
  * Macro to return ObjNative pointer from Value
  */
 #define AS_NATIVE(value)	(((ObjNative*)AS_OBJ(value))->function)
+
+/**
+ * Macro to return ObjClosure pointer from Value
+ */
+#define AS_CLOSURE(value)	((ObjClosure*)AS_OBJ(value))
 
 /**
  * Macro to return ObjString pointer from Value
@@ -55,6 +65,7 @@
 typedef enum {
 	OBJ_FUNCTION,
 	OBJ_NATIVE,
+	OBJ_CLOSURE,
 	OBJ_STRING,
 } ObjType;
 
@@ -95,6 +106,14 @@ typedef struct {
 } ObjNative;
 
 /**
+ * Closure object to capture local variables at function declaration
+ */
+typedef struct {
+	Obj obj;
+	ObjFunction* function;
+} ObjClosure;
+
+/**
  * String type heap allocated data object
  */
 struct ObjString {
@@ -114,6 +133,11 @@ ObjFunction* newFunction();
  * Wrap a native C function pointer in a new native function object
  */
 ObjNative* newNative(NativeFn function);
+
+/**
+ * Wrap a function object in a closure object with captured local variables
+ */
+ObjClosure* newClosure(ObjFunction* function);
 
 /**
  * Produce a string object from a char array

@@ -560,7 +560,7 @@ static void function(FunctionType type) {
 
 	// Store function name as constant
 	ObjFunction* function = endCompiler();
-	emitBytes(OP_CONSTANT, makeConstant(OBJ_VAL(function)));
+	emitBytes(OP_CLOSURE, makeConstant(OBJ_VAL(function)));
 }
 
 // Handle function declaration

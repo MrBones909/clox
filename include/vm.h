@@ -21,7 +21,7 @@
  * Contains a function and its local variables
  */
 typedef struct {
-	ObjFunction* function;
+	ObjClosure* closure;
 	// Instruction pointer
 	uint8_t* ip;
 	Value* slots;

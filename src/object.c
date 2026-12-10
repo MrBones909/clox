@@ -42,6 +42,13 @@ ObjNative* newNative(NativeFn function) {
 	return native;
 }
 
+// Create a new ObjClosure to wrap around a function and its local variables
+ObjClosure* newClosure(ObjFunction* function) {
+	ObjClosure* closure = ALLOCATE_OBJ(ObjClosure, OBJ_CLOSURE);
+	closure->function	= function;
+	return closure;
+}
+
 // Create a new string object on the heap
 static ObjString* allocateString(char* chars, size_t length, uint32_t hash) {
 	// Create string object on the heap
@@ -130,6 +137,9 @@ void printObject(Value value) {
 			break;
 		case OBJ_NATIVE:
 			printf("<native fn>");
+			break;
+		case OBJ_CLOSURE:
+			printFunction(AS_CLOSURE(value)->function);
 			break;
 		case OBJ_STRING:
 			// Print as a C string
