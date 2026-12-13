@@ -85,6 +85,8 @@ typedef struct {
 	Obj obj;
 	// Number of expected parameters
 	int arity;
+	// Count captured variables from surrounding scope
+	size_t upvalueCount;
 	// Function body
 	Chunk chunk;
 	// Function name

@@ -55,6 +55,12 @@ typedef struct {
 	int depth;
 } Local;
 
+// Upvalue struct for tracking enclosing scoped variables used by functions
+typedef struct {
+	uint8_t index;
+	bool isLocal;
+} Upvalue;
+
 // Enum for tracking whether function is top-level or user defined
 typedef enum {
 	TYPE_FUNCTION,
@@ -73,6 +79,7 @@ typedef struct Compiler {
 	// Local variable tracking
 	Local locals[UINT8_COUNT];
 	size_t localCount;
+	Upvalue upvalues[UINT8_COUNT];
 	int scopeDepth;
 } Compiler;
 
@@ -390,6 +397,51 @@ static int resolveLocal(Compiler* compiler, Token* name) {
 	return -1;
 }
 
+// Add upvalue to compiler's list
+static int addUpvalue(Compiler* compiler, uint16_t index, bool isLocal) {
+	// Count upvalues in function
+	size_t upvalueCount = compiler->function->upvalueCount;
+
+	// Check if function already has an upvalue for this variable
+	for (size_t i = 0; i < upvalueCount; i++) {
+		Upvalue* upvalue = &compiler->upvalues[i];
+		if (upvalue->index == index && upvalue->isLocal == isLocal) {
+			return (int)i;
+		}
+	}
+
+	// Prevent overflowing compiler upvalue list
+	if (upvalueCount == UINT8_COUNT) {
+		error("Too many closure variables in function.");
+		return 0;
+	}
+
+	// Add to list
+	compiler->upvalues[upvalueCount].isLocal = isLocal;
+	compiler->upvalues[upvalueCount].index	 = index;
+	return compiler->function->upvalueCount++;
+}
+
+// Resolve local variable in enclosing scopes
+static int resolveUpvalue(Compiler* compiler, Token* name) {
+	// Check for enclosing scope
+	if (compiler->enclosing == NULL) return -1;
+
+	// Get local variable from enclosing scope
+	int local = resolveLocal(compiler->enclosing, name);
+	if (local != -1) {
+		return addUpvalue(compiler, (uint16_t)local, true);
+	}
+
+	// Recursively travel through enclosing scopes until local variable or top level scope is found
+	int upvalue = resolveUpvalue(compiler->enclosing, name);
+	if (upvalue != -1) {
+		return addUpvalue(compiler, (uint8_t)upvalue, false);
+	}
+
+	return -1;
+}
+
 // Add local variable to list
 static void addLocal(Token name) {
 	// Max amount of locals per chunk reached
@@ -561,6 +613,13 @@ static void function(FunctionType type) {
 	// Store function name as constant
 	ObjFunction* function = endCompiler();
 	emitBytes(OP_CLOSURE, makeConstant(OBJ_VAL(function)));
+
+	// Capture variables in closure
+	for (size_t i = 0; i < function->upvalueCount; i++) {
+		// Emite bytecode for upvalues
+		emitByte(compiler.upvalues[i].isLocal ? 1 : 0);
+		emitByte(compiler.upvalues[i].index);
+	}
 }
 
 // Handle function declaration
@@ -912,6 +971,11 @@ static void namedVariable(Token name, bool canAssign) {
 		// Use local variable instructions
 		getOp = OP_GET_LOCAL;
 		setOp = OP_SET_LOCAL;
+	// Resolve local variable in surrounding scopes
+	} else if ((arg = resolveUpvalue(current, &name)) != -1) {
+		// Use upvalue instructions
+		getOp = OP_GET_UPVALUE;
+		setOp = OP_SET_UPVALUE;
 	// Else define global
 	} else {
 		// Use global variable functions
