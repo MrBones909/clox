@@ -45,8 +45,23 @@ ObjNative* newNative(NativeFn function) {
 
 // Create a new ObjClosure to wrap around a function and its local variables
 ObjClosure* newClosure(ObjFunction* function) {
+	// Allocate dynamic array of upvalue pointers
+	ObjUpvalue** upvalues = ALLOCATE(ObjUpvalue*, function->upvalueCount);
+
+	// Initialize empty spot for each upvalue pointer to go
+	for (size_t i = 0; i < function->upvalueCount; i++) {
+		upvalues[i] = NULL;
+	}
+
+	// Allocate closure object
 	ObjClosure* closure = ALLOCATE_OBJ(ObjClosure, OBJ_CLOSURE);
-	closure->function	= function;
+
+	// Initialize fields
+	closure->function	  = function;
+	closure->upvalues	  = upvalues;
+	closure->upvalueCount = function->upvalueCount;
+
+	// Return initialized object
 	return closure;
 }
 
@@ -120,6 +135,13 @@ ObjString* copyString(const char* chars, size_t length) {
 	return allocateString(heapChars, length, hash);
 }
 
+// Create upvalue object
+ObjUpvalue* newUpvalue(Value* slot) {
+	ObjUpvalue* upvalue = ALLOCATE_OBJ(ObjUpvalue, OBJ_UPVALUE);
+	upvalue->location	= slot;
+	return upvalue;
+}
+
 // Helper for printing function object
 static void printFunction(ObjFunction* function) {
 	if (function->name == NULL) {
@@ -145,6 +167,10 @@ void printObject(Value value) {
 		case OBJ_STRING:
 			// Print as a C string
 			printf("%s", AS_CSTRING(value));
+			break;
+		case OBJ_UPVALUE:
+			// Unused
+			printf("upvalue");
 			break;
 	}
 }

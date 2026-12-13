@@ -67,6 +67,7 @@ typedef enum {
 	OBJ_NATIVE,
 	OBJ_CLOSURE,
 	OBJ_STRING,
+	OBJ_UPVALUE,
 } ObjType;
 
 /**
@@ -108,14 +109,6 @@ typedef struct {
 } ObjNative;
 
 /**
- * Closure object to capture local variables at function declaration
- */
-typedef struct {
-	Obj obj;
-	ObjFunction* function;
-} ObjClosure;
-
-/**
  * String type heap allocated data object
  */
 struct ObjString {
@@ -125,6 +118,24 @@ struct ObjString {
 	// Hash code
 	uint32_t hash;
 };
+
+/**
+ * Upvalue type heap allocated runtime object
+ */
+typedef struct ObjUpvalue {
+	Obj obj;
+	Value* location;
+} ObjUpvalue;
+
+/**
+ * Closure object to capture local variables at function declaration
+ */
+typedef struct {
+	Obj obj;
+	ObjFunction* function;
+	ObjUpvalue** upvalues;
+	size_t 		 upvalueCount;
+} ObjClosure;
 
 /**
  * Create a new zero-initialized function object
@@ -151,6 +162,11 @@ ObjString* takeString(char* chars, size_t length);
  * Copy a string's characters directly from lexeme into a Lox string
  */
 ObjString* copyString(const char* chars, size_t length);
+
+/**
+ * Wraps upvalue object around existing variable address
+ */
+ObjUpvalue* newUpvalue(Value* slot);
 
 /**
  * Print a heap allocated object's value

@@ -411,7 +411,7 @@ Will take amount of values from stack equivalent to number of arguments specifie
 **Purpose:** Tracks variable captured for functions from their enclosing scopes.
 
 **Inputs:** Constant pool address of its function stored in byte 2
-and a variable sized list of upvalues and local variables.
+and a variable of operands with indexes to upvalues and local variables.
 
 **Outputs:** Closure with pointer to function pushed to the stack.
 

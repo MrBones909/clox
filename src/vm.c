@@ -154,6 +154,12 @@ static bool callValue(Value callee, size_t argCount) {
 	return false;
 }
 
+// Capture a local upvalue
+static ObjUpvalue* captureUpvalue(Value* local) {
+	ObjUpvalue* createdUpvalue = newUpvalue(local);
+	return createdUpvalue;
+}
+
 // Determine if a value is falsey
 static bool isFalsey(Value value) {
 	return IS_NIL(value) || (IS_BOOL(value) && !AS_BOOL(value));
@@ -245,11 +251,12 @@ InterpretResult run() {
 		uint8_t instruction;
 		// Read byte & dispatch instruction based on opcode
 		switch (instruction = READ_BYTE()) {
-			case OP_CONSTANT:
+			case OP_CONSTANT: {
 				// Push value of constant into stack
 				Value constant = READ_CONSTANT();
 				push(constant);
 				break;
+			}
 			case OP_NIL:
 				// Push nil onto the stack
 				push(NIL_VAL);
@@ -325,13 +332,26 @@ InterpretResult run() {
 				}
 				break;
 			}
-			case OP_EQUAL:
+			case OP_GET_UPVALUE: {
+				uint8_t slot = READ_BYTE();
+				// Push upvalue location to the current call frame
+				push(*frame->closure->upvalues[slot]->location);
+				break;
+			}
+			case OP_SET_UPVALUE: {
+				uint8_t slot = READ_BYTE();
+				// Get upvalue location from the stack
+				*frame->closure->upvalues[slot]->location = peek(0);
+				break;
+			}
+			case OP_EQUAL: {
 				// Pop two values from the stack
 				Value a = pop();
 				Value b = pop();
 				// Check equality and push result
 				push(BOOL_VAL(valuesEqual(a, b)));
 				break;
+			}
 			case OP_GREATER:
 				// Do a greater than comparison
 				BINARY_OP(BOOL_VAL, >);
@@ -433,6 +453,20 @@ InterpretResult run() {
 
 				// Push closure to stack
 				push(OBJ_VAL(closure));
+
+				// Walk through OP_CLOSURE operands to get upvalues
+				for (size_t i = 0; i < closure->upvalueCount; i++) {
+					uint8_t isLocal = READ_BYTE();
+					uint8_t index	= READ_BYTE();
+
+					// Capture local upvalue or get it from call frame
+					if (isLocal) {
+						closure->upvalues[i] = captureUpvalue(frame->slots + index);
+					} else {
+						closure->upvalues[i] = frame->closure->upvalues[index];
+					}
+				}
+
 				break;
 			}
 			case OP_RETURN:
